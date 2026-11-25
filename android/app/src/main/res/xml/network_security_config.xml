@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo HTTPS: el sistema bloquea cualquier conexión sin cifrar (http://) y solo confía en
+  certificados del sistema (no en los instalados por el usuario, que usan los proxies de interceptación).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
