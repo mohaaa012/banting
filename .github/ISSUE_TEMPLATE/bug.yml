@@ -1,0 +1,29 @@
+name: Error
+description: Algo no funciona como debería
+labels: [bug]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: ¿Qué ha pasado?
+      description: Qué hiciste, qué esperabas y qué pasó.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: "1. Abre Hoy\n2. Pulsa +\n3. ..."
+  - type: input
+    id: dispositivo
+    attributes:
+      label: Móvil y versión de Android
+      placeholder: Pixel 7, Android 15
+  - type: input
+    id: version
+    attributes:
+      label: Versión de BANTING
+      placeholder: "1.1.0 (Perfil → abajo del todo)"
+  - type: markdown
+    attributes:
+      value: "⚠️ No pegues datos personales ni de salud. Si es un fallo de seguridad, no abras un issue: sigue SECURITY.md."

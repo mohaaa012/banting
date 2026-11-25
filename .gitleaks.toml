@@ -1,0 +1,13 @@
+# Configuración de gitleaks (usada en CI). Hereda las reglas por defecto.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Código compilado y dependencias: no son secretos del proyecto"
+paths = [
+  '''node_modules/''',
+  '''dist/''',
+  '''dist-single/''',
+  '''android/app/src/main/assets/public/''',
+  '''package-lock\.json''',
+]

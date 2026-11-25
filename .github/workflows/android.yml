@@ -1,0 +1,108 @@
+# Compila BANTING para Android en los servidores de GitHub (gratis), sin instalar nada en tu PC.
+# - Siempre: APK de prueba (debug) para instalar en tu móvil.
+# - Si configuras los secretos de firma: AAB firmado para subir a Google Play.
+name: Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Mínimo privilegio: el flujo solo puede leer el repositorio.
+permissions:
+  contents: read
+
+jobs:
+  # Seguridad: busca claves filtradas en TODO el historial de Git y dependencias vulnerables.
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historial completo, no solo el último commit
+
+      - name: Buscar secretos en el historial de Git
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Dependencias vulnerables
+        run: npm audit --audit-level=moderate
+
+      - name: Lint
+        run: npm run lint
+
+  build:
+    needs: security
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.BANTING_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Compilar la web y copiarla a Android
+        run: npm run android:sync
+
+      - name: APK de prueba (debug)
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banting-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Preparar clave de firma
+        id: keystore
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/banting.jks"
+          echo "path=$RUNNER_TEMP/banting.jks" >> "$GITHUB_OUTPUT"
+
+      - name: AAB y APK firmados
+        if: ${{ steps.keystore.outputs.path != '' }}
+        working-directory: android
+        env:
+          BANTING_KEYSTORE: ${{ steps.keystore.outputs.path }}
+          BANTING_KEYSTORE_PASSWORD: ${{ secrets.BANTING_KEYSTORE_PASSWORD }}
+          BANTING_KEY_ALIAS: ${{ secrets.BANTING_KEY_ALIAS }}
+          BANTING_KEY_PASSWORD: ${{ secrets.BANTING_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.keystore.outputs.path != '' }}
+        with:
+          name: banting-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      # APK firmado con tu clave: es el que sirve para probar el inicio de sesión con Google en el móvil
+      # (el APK debug se firma con una clave distinta en cada compilación y Google lo rechaza).
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.keystore.outputs.path != '' }}
+        with:
+          name: banting-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
